@@ -10,9 +10,20 @@ import {
   View,
 } from 'react-native';
 import Icon from '../../components/Icon';
+import usePermissions from '../../hooks/usePermissions';
 import { theme } from '../../utils/theme';
 
 const MENU_SECTIONS = [
+  {
+    title: 'Products & Marketplace',
+    items: [
+      { label: 'Product Management',  icon: 'package-variant-closed', color: '#2563EB', screen: 'ProductManagement', module: 'products' },
+      { label: 'Partner Products',    icon: 'store-outline',          color: '#7C3AED', screen: 'PartnerProducts',   module: 'products' },
+      { label: 'Recycle Bin',         icon: 'delete-restore',         color: '#DC2626', screen: 'ProductRecycleBin', module: 'products', action: 'view_deleted' },
+      { label: 'New Product Enquiry', icon: 'message-plus-outline',   color: theme.colors.accent, screen: 'NewProductEnquiry', module: 'enquiries' },
+      { label: 'Showroom Enquiries',  icon: 'storefront-outline',     color: '#0891B2', screen: 'ShowroomEnquiries', module: 'enquiries' },
+    ],
+  },
   {
     title: 'Sales',
     items: [
@@ -74,6 +85,15 @@ function MenuRow({ icon, label, color, onPress, isLast }) {
 }
 
 export default function MoreMenuScreen({ navigation }) {
+  const { can, canPerform } = usePermissions();
+  // Items tagged with a `module` show only when the user may open it (same rule as the screen guard).
+  const visible = (item) => (
+    !item.module || (can(item.module) && (!item.action || canPerform(item.module, item.action)))
+  );
+  const sections = MENU_SECTIONS
+    .map(sec => ({ ...sec, items: sec.items.filter(visible) }))
+    .filter(sec => sec.items.length > 0);
+
   return (
     <View style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.primary} />
@@ -89,7 +109,7 @@ export default function MoreMenuScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
       >
-        {MENU_SECTIONS.map(section => (
+        {sections.map(section => (
           <View key={section.title} style={s.section}>
             <Text style={s.sectionTitle}>{section.title}</Text>
             <View style={s.card}>

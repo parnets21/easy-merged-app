@@ -141,6 +141,10 @@ export default function EnquiryListScreen({ navigation }) {
     [navigation],
   );
 
+  // Web "New Enquiry" (company > authorised products > 60 min hold) and Showroom workflow.
+  const goToProductEnquiry = useCallback(() => navigation.navigate('NewProductEnquiry'), [navigation]);
+  const goToShowroom = useCallback(() => navigation.navigate('ShowroomEnquiries'), [navigation]);
+
   const activeStatus = STATUS_TABS[tabIdx];
   const list = Array.isArray(enquiries) ? enquiries : [];
 
@@ -361,6 +365,18 @@ export default function EnquiryListScreen({ navigation }) {
       {/* A wholesaler can also ASK — the request is broadcast to every retailer,
           every wholesaler and the Admin team. Hidden while searching so it does
           not cover the last card. */}
+      {!showSearch && (
+        <TouchableOpacity style={styles.fabShowroom} onPress={goToShowroom} activeOpacity={0.85}>
+          <Ionicons name="storefront-outline" size={18} color={theme.colors.primary} />
+          <Text style={styles.fabShowroomLabel}>Showroom</Text>
+        </TouchableOpacity>
+      )}
+      {!showSearch && (
+        <TouchableOpacity style={styles.fabProduct} onPress={goToProductEnquiry} activeOpacity={0.85}>
+          <Ionicons name="cube-outline" size={18} color="#FFF" />
+          <Text style={styles.fabLabel}>New Enquiry</Text>
+        </TouchableOpacity>
+      )}
       {!showSearch && (
         <TouchableOpacity style={styles.fab} onPress={goToCreate} activeOpacity={0.85}>
           <Ionicons name="add" size={26} color="#FFF" />
@@ -713,4 +729,21 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
   },
   fabLabel: { fontSize: 13.5, fontWeight: '800', color: '#FFF', letterSpacing: 0.2 },
+  fabProduct: {
+    position: 'absolute', right: 16, bottom: 82,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 16, paddingVertical: 12, borderRadius: 26,
+    elevation: 6, shadowColor: '#1A0F40', shadowOpacity: 0.28,
+    shadowOffset: { width: 0, height: 4 }, shadowRadius: 10,
+  },
+  fabShowroom: {
+    position: 'absolute', right: 16, bottom: 138,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#FFF', borderWidth: 1, borderColor: theme.colors.border,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24,
+    elevation: 4, shadowColor: '#1A0F40', shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 3 }, shadowRadius: 8,
+  },
+  fabShowroomLabel: { fontSize: 12.5, fontWeight: '800', color: theme.colors.primary },
 });

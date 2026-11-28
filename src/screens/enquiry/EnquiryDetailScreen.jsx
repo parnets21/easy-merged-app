@@ -30,12 +30,11 @@ import { formatCurrency, formatDate } from '../../utils/formatters';
 import { theme } from '../../utils/theme';
 import useAuth from '../../hooks/useAuth';
 import { enquirySeen } from '../../utils/enquirySeen';
+import EnquiryWebActions from './EnquiryWebActions';
+import { WEB_NEXT_STATUSES } from '../../utils/enquiryLogic';
 
-const STATUS_TRANSITIONS = {
-  New:         ['Viewed', 'Replied', 'Confirmed', 'Cancelled'],
-  Viewed:      ['Replied', 'Confirmed', 'Cancelled'],
-  Replied:     ['Confirmed', 'Cancelled'],
-};
+// Same one-step flow as the web Enquiry Management (New > Viewed > Replied > Confirmed, or Cancelled).
+const STATUS_TRANSITIONS = WEB_NEXT_STATUSES;
 const CANCELLABLE = ['New', 'Viewed', 'Replied'];
 
 // Per-status chip colours — mirrors the retailer's detail card so a "New"
@@ -611,6 +610,15 @@ export default function EnquiryDetailScreen({ navigation, route }) {
             <Text style={styles.statusText}>{enquiry.status || 'New'}</Text>
           </View>
         </View>
+
+        {/* Web parity: price negotiation, Create PO, Convert to Order, Edit, Delete */}
+        <EnquiryWebActions
+          enquiry={enquiry}
+          user={user}
+          navigation={navigation}
+          onChanged={onRefresh}
+          onDeleted={() => navigation.goBack()}
+        />
 
         {/* ══ Replies section (if this is a SENT enquiry with replies) ══ */}
         {repliedList.length > 0 ? (

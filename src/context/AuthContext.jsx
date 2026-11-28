@@ -21,6 +21,8 @@ import {
   onTokenRefresh,
 } from '@react-native-firebase/messaging';
 import { authService } from '../services/authService';
+import { permissionService } from '../services/permissionService';
+import { setLivePermissions, clearLivePermissions } from '../utils/permissions';
 import {
   getToken as getStoredToken,
   getUser,
@@ -41,6 +43,19 @@ function deriveApproved(userData) {
     userData.company_status === 'Approved' ||
     userData.is_approved === true
   );
+}
+
+/**
+ * Load the user's effective permissions (same source as the web app).
+ * Failure is non-fatal: the static role table keeps working as a fallback.
+ */
+async function loadLivePermissions() {
+  try {
+    const payload = await permissionService.me();
+    if (payload?.permissions) setLivePermissions(payload.permissions, payload.subscription || null);
+  } catch (_) {
+    clearLivePermissions();
+  }
 }
 
 // ── Provider ───────────────────────────────────────────────────────────────
@@ -80,6 +95,7 @@ export function AuthProvider({ children }) {
           setUserState(userData);
           setTokenState(storedToken);
           setIsApproved(approved);
+          if (approved) await loadLivePermissions();
         }
       } catch {
         // Token invalid / expired — clear everything
@@ -174,6 +190,7 @@ export function AuthProvider({ children }) {
     setTokenState(newToken);
     setUserState(userData);
     setIsApproved(approved);
+    if (approved) await loadLivePermissions();
     return approved;
   }, []);
 
@@ -182,6 +199,7 @@ export function AuthProvider({ children }) {
     await removeToken();
     await removeUser();
     await clearRegStep();          // reset any incomplete registration flow
+    clearLivePermissions();
     setTokenState(null);
     setUserState(null);
     setIsApproved(false);
@@ -201,6 +219,7 @@ export function AuthProvider({ children }) {
       setUserState(userData);
       setIsApproved(approved);
       await setUser(userData);
+      if (approved) await loadLivePermissions();
       return userData;
     } catch {
       return null;

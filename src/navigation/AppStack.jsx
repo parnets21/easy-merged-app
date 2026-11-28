@@ -23,6 +23,20 @@ function guard(moduleKey, Component) {
 // ── Enquiry ──────────────────────────────────────────────────
 import EnquiryDetailScreen      from '../screens/enquiry/EnquiryDetailScreen';
 import CreateEnquiryScreen      from '../screens/enquiry/CreateEnquiryScreen';
+import NewProductEnquiryScreen   from '../screens/enquiry/NewProductEnquiryScreen';
+import ShowroomEnquiriesScreen   from '../screens/enquiry/ShowroomEnquiriesScreen';
+// -- Web-parity Products section (Product Management, Partner Products, Recycle Bin) --
+import ProductManagementScreen  from '../screens/product/ProductManagementScreen';
+import ProductViewScreen        from '../screens/product/ProductViewScreen';
+import ProductRecycleBinScreen  from '../screens/product/ProductRecycleBinScreen';
+
+// Same screen, two web modes: Product List and Partner Products.
+function PartnerProductsScreen(props) {
+  return <ProductManagementScreen {...props} route={{ ...props.route, params: { ...(props.route?.params || {}), mode: 'external' } }} />;
+}
+function ProductListWebScreen(props) {
+  return <ProductManagementScreen {...props} route={{ ...props.route, params: { ...(props.route?.params || {}), mode: 'admin' } }} />;
+}
 
 // ── Orders ───────────────────────────────────────────────────
 import OrderListScreen          from '../screens/order/OrderListScreen';
@@ -133,6 +147,14 @@ export default function AppStack() {
       <Stack.Screen name="ProductDetail" component={guard('products', ProductDetailScreen)} options={{ headerShown: false }} />
       <Stack.Screen name="AddProduct"    component={guard('products', AddProductScreen)}    options={{ headerShown: false }} />
       <Stack.Screen name="CategoryBrandManager" component={guard('products', CategoryBrandManagerScreen)} options={{ headerShown: false }} />
+      {/* Web parity: Products > Product List / Partner Products / Recycle Bin */}
+      <Stack.Screen name="ProductManagement" component={guard('products', ProductListWebScreen)}   options={{ headerShown: false }} />
+      <Stack.Screen name="PartnerProducts"    component={guard('products', PartnerProductsScreen)}  options={{ headerShown: false }} />
+      <Stack.Screen name="ProductView"        component={guard('products', ProductViewScreen)}      options={{ headerShown: false }} />
+      <Stack.Screen name="ProductRecycleBin"  component={guard('products', ProductRecycleBinScreen)} options={{ headerShown: false }} />
+      {/* Web parity: Marketplace > Enquiry Management > New Enquiry / Showroom workflow */}
+      <Stack.Screen name="NewProductEnquiry"  component={guard('enquiries', NewProductEnquiryScreen)}   options={{ headerShown: false }} />
+      <Stack.Screen name="ShowroomEnquiries"  component={guard('enquiries', ShowroomEnquiriesScreen)}   options={{ headerShown: false }} />
 
       {/* ── Purchase (Buy) ── */}
       <Stack.Screen name="PurchaseEntry" component={guard('purchases', PurchaseEntryScreen)} options={{ headerShown: false }} />
