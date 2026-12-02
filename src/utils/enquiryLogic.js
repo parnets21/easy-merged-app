@@ -16,7 +16,7 @@ export const WEB_NEXT_STATUSES = {
   Cancelled: [],
 };
 
-export const WHOLESALER_ROLES = ['Wholesaler', 'Manager', 'Company Owner', 'Super Admin', 'Sales Executive'];
+export const SELLER_ROLES = ['Manager', 'Company Owner', 'Super Admin', 'Sales Executive'];
 export const PRICE_APPROVER_ROLES = ['Company Owner', 'Manager', 'Super Admin'];
 
 /** A "product enquiry" is one raised through New Enquiry (has a buyer company). */
@@ -63,9 +63,9 @@ export function purchaseOrderRate(e) {
   return Number(e?.approved_price || e?.offered_price || e?.list_price || 0);
 }
 
-/** Wholesaler can convert a Confirmed enquiry that has no order yet. */
+/** The seller side can convert a Confirmed enquiry that has no order yet. */
 export function canConvertToOrder(e, user) {
-  return WHOLESALER_ROLES.includes(user?.role) && e?.status === 'Confirmed' && !(e.order_id || e.orderId);
+  return SELLER_ROLES.includes(user?.role) && e?.status === 'Confirmed' && !(e.order_id || e.orderId);
 }
 
 /** Next statuses the web offers for the current one. */

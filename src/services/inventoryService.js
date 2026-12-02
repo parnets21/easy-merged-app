@@ -2,12 +2,20 @@
 import api from './api';
 
 export const inventoryService = {
-  // ── Wholesaler view-only endpoints ────────────────────────────────────────
-  list:        (params) => api.get('/wholesaler/inventory',         { params }),
-  summary:     ()       => api.get('/wholesaler/inventory/summary'),
-  get:         (id)     => api.get(`/wholesaler/inventory/${id}`),
-  movements:   (params) => api.get('/wholesaler/inventory/movements', { params }),
-  warehouses:  ()       => api.get('/wholesaler/warehouses'),
+  // Read endpoints of the company inventory API (same as the web Stock page; gated by the inventory permission + plan).
+  list:        (params) => api.get('/inventory', { params }),
+  summary:     async () => {
+    const res = await api.get('/inventory/summary');
+    const d = res?.data ?? res ?? {};
+    if (d.warehouse_count !== undefined) return res;
+    const wh = await api.get('/warehouses').catch(() => null);
+    const list = wh?.data ?? wh;
+    return { ...res, data: { ...d, warehouse_count: Array.isArray(list) ? list.filter(w => w.is_active !== false).length : 0 } };
+  },
+  get:         (id)     => api.get(`/inventory/${id}`),
+  movements:   (params) => api.get('/inventory/movements', { params }),
+  // Active warehouses from the company warehouse API (same as the web).
+  warehouses:  async () => { const res = await api.get('/warehouses'); const list = res?.data ?? res; return { ...res, data: Array.isArray(list) ? list.filter(w => w.is_active !== false) : list }; },
   // Warehouse management (ERP endpoint — wholesaler role has 'warehouses' module access).
   listWarehouses:  ()       => api.get('/warehouses'),
   createWarehouse: (data)   => api.post('/warehouses', data),
@@ -23,5 +31,5 @@ export const inventoryService = {
   transfers:     (params) => api.get('/stock-transfers', { params }),   // transfer log
 
   // Products available to pick for a stock action (wholesaler's own catalog)
-  productOptions: (params) => api.get('/wholesaler/products/mine', { params }),
+  productOptions: (params) => api.get('/products', { params: { limit: 500, ...(params || {}) } }),
 };

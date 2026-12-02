@@ -7,7 +7,7 @@ import { canAccess, canPerform, hasFeature, onPermissionsChange } from '../utils
  * Returns { role, can(moduleKey), canPerform(moduleKey, actionKey),
  * hasFeature(name) } for gating UI by the logged-in user's permissions and
  * subscription plan. Re-renders when live permissions load.
- * Company Owner / Wholesaler / unknown role → full access until live data says
+ * Company Owner / unknown role → full access until live data says
  * otherwise (non-breaking).
  */
 export default function usePermissions() {

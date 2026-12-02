@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FormField from '../../components/FormField';
 import Icon from '../../components/Icon';
 import { employeeService, STAFF_ROLES } from '../../services/employeeService';
-import { wholesalerProductService } from '../../services/productService';
+import { catalogProductService } from '../../services/productService';
 import { theme } from '../../utils/theme';
 
 const ORANGE = theme.colors.accent;
@@ -111,7 +111,7 @@ export default function AddStaffScreen({ route, navigation }) {
     if (items.length) return;
     setItemsLoading(true);
     try {
-      const res = await wholesalerProductService.listMine({ page: 1, limit: 500 });
+      const res = await catalogProductService.listMine({ page: 1, limit: 500 });
       const list = res?.data?.products || res?.products || [];
       setItems(list);
     } catch (err) {

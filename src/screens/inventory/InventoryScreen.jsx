@@ -1,6 +1,6 @@
 // src/screens/inventory/InventoryScreen.jsx
 // EzyEnquiry Wholesaler — Full Inventory Dashboard
-// Real API: /wholesaler/inventory, /wholesaler/inventory/summary, /wholesaler/warehouses
+// Real API: /inventory, /inventory/summary, /warehouses
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {

@@ -6,7 +6,6 @@ import Icon from '../../components/Icon';
 import ErrorMessage from '../../components/ErrorMessage';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { reportsService } from '../../services/reportsService';
-import { expenseService } from '../../services/expenseService';
 import { formatCurrency } from '../../utils/formatters';
 import { theme } from '../../utils/theme';
 
@@ -39,8 +38,8 @@ export default function ExpenseReportScreen({ navigation }) {
     try {
       const [pr, cr] = await Promise.all([
         reportsService.expenseReport(range),
-        // Category split for the current month (existing endpoint) shown alongside.
-        expenseService.report({ month: `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}` }).catch(() => null),
+        // The report's own `rows` already are the category split (same call the web makes).
+        Promise.resolve(null),
       ]);
       setData(pr?.data ?? pr ?? {});
       const cd = cr?.data ?? cr;

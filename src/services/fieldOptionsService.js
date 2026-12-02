@@ -7,7 +7,7 @@
 // Shape in storage: { "<fieldKey>": ["Custom A", "Custom B"], ... }
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const KEY = '@wholesaler_field_options';
+const KEY = '@ezy_field_options';
 
 async function readAll() {
   try {

@@ -1,87 +1,70 @@
 /**
  * src/services/authService.js
- * All auth-related API calls for the Wholesaler app.
+ *
+ * Auth API calls. Same endpoints and flow as the web application:
+ *   Login        POST /auth/company-login/send-otp  → POST /auth/company-login/verify-otp
+ *   Sign-up      POST /auth/register-company → /auth/register-company/send-otp → /complete
+ *   Session      GET  /auth/me   ·   POST /auth/logout
  * Base URL is defined once in api.js — do not redefine here.
  */
-import api from './api';
-import { BASE_URL } from './api';
+import api, { BASE_URL } from './api';
 import { getToken } from '../utils/storage';
 
 export const authService = {
+  /** Login step 1 — returns { sent, demo_otp, company_name } (SMS is not integrated yet). */
+  sendLoginOtp: (mobile) =>
+    api.post('/auth/company-login/send-otp', { mobile }),
 
-  /** Check if mobile is registered → WelcomeScreen routing */
-  checkMobile: (mobile) =>
-    api.post('/wholesaler/auth/check-mobile', { mobile }),
+  /** Login step 2 — returns { token, user }. */
+  verifyLoginOtp: (mobile, otp) =>
+    api.post('/auth/company-login/verify-otp', { mobile, otp }),
 
-  /** Send OTP to mobile */
-  sendOTP: (mobile, purpose = 'login') =>
-    api.post('/wholesaler/auth/send-otp', { mobile, purpose }),
-
-  /** Verify OTP — returns { token, user } on login, { verified: true } otherwise */
-  verifyOTP: (mobile, otp, purpose = 'login') =>
-    api.post('/wholesaler/auth/verify-otp', { mobile, otp, purpose }),
-
-  /** Register new wholesaler company (Step 1) */
-  register: (data) =>
-    api.post('/wholesaler/auth/register', data),
+  /** Public plan list shown on the sign-up screen. */
+  plans: () => api.get('/auth/plans'),
 
   /**
-   * Upload KYC documents (Step 2) — multipart/form-data
-   * docs = { gst: { uri, name, type }, pan, trade, reg }
+   * Self-registration step 1 (multipart): company details + KYC documents.
+   * `fields` is a plain object; `docs` is { pan, address, gst?, biz? } of
+   * { uri, name, type } picked files.
    */
-  uploadDocs: async (mobile, docs) => {
+  registerCompany: async (fields, docs = {}) => {
     const token = await getToken().catch(() => null);
     const formData = new FormData();
-    formData.append('mobile', mobile);
-
-    Object.entries(docs).forEach(([field, file]) => {
-      if (file) {
-        formData.append(field, {
-          uri:  file.uri,
-          name: file.name  || `${field}.pdf`,
-          type: file.type  || 'application/pdf',
-        });
-      }
+    Object.entries(fields).forEach(([k, v]) => formData.append(k, v ?? ''));
+    Object.entries(docs).forEach(([k, f]) => {
+      if (f) formData.append(k, { uri: f.uri, name: f.name || `${k}.pdf`, type: f.type || 'application/pdf' });
     });
-
-    const headers = { 'Content-Type': 'multipart/form-data' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    const res = await fetch(`${BASE_URL}/wholesaler/auth/upload-docs`, {
-      method:  'POST',
-      headers,
-      body:    formData,
-    });
-
-    const json = await res.json();
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let res;
+    try {
+      res = await fetch(`${BASE_URL}/auth/register-company`, { method: 'POST', headers, body: formData });
+    } catch (e) {
+      throw new Error(`Could not reach the server. ${e.message}`);
+    }
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = new Error(json?.message || `Upload failed (${res.status})`);
+      const err = new Error(json?.message || `Registration failed (${res.status})`);
       err.status = res.status;
       throw err;
     }
     return json;
   },
 
-  /** Get logged-in user profile + company status */
-  getMe: () =>
-    api.get('/wholesaler/auth/me'),
+  /** Self-registration step 2 — sends the activation OTP. Returns { demo_otp }. */
+  registrationSendOtp: (companyId) =>
+    api.post('/auth/register-company/send-otp', { companyId }),
 
-  /**
-   * Lightweight approval status check — faster than getMe.
-   * Returns: { status, ownerName, companyId, companyName, approvedAt, rejectReason }
-   */
-  getApprovalStatus: () =>
-    api.get('/wholesaler/auth/approval-status'),
+  /** Self-registration step 3 — verifies the OTP and activates the company. */
+  registrationComplete: (companyId, otp, paymentDone = false) =>
+    api.post('/auth/register-company/complete', { companyId, otp, payment_done: paymentDone }),
 
-  /** Save FCM push notification token */
-  saveFCMToken: (token, deviceInfo = '') =>
-    api.post('/wholesaler/auth/fcm-token', { token, deviceInfo }),
+  /** Logged-in user profile (+ company_name / company_status / subscription_plan). */
+  getMe: () => api.get('/auth/me'),
 
-  /** Logout — clear FCM token on server */
-  logout: () =>
-    api.post('/wholesaler/auth/logout', {}),
+  /** Logout (server side is best-effort). */
+  logout: (fcmToken) => api.post('/auth/logout', fcmToken ? { token: fcmToken } : {}),
 
-  /** Update profile (name, email etc.) */
-  updateProfile: (data) =>
-    api.patch('/wholesaler/auth/profile', data),
+  /** Update name / email / mobile (same endpoint as the web Profile page). */
+  updateProfile: (data) => api.put('/profile', data),
 };

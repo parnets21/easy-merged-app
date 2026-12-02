@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
-import { wholesalerProductService } from '../../services/productService';
+import { catalogProductService } from '../../services/productService';
 import { theme } from '../../utils/theme';
 
 const ORANGE = theme.colors.accent;
@@ -42,7 +42,7 @@ export default function CategoryBrandManagerScreen({ navigation }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await wholesalerProductService.getTaxonomy();
+      const res = await catalogProductService.getTaxonomy();
       const data = res?.data ?? res ?? {};
       setTaxonomy({ categories: data.categories || [], brands: data.brands || [] });
     } catch {
@@ -61,7 +61,7 @@ export default function CategoryBrandManagerScreen({ navigation }) {
     if (!v) return;
     setBusy(true);
     try {
-      const res = await wholesalerProductService.createCategory(v);
+      const res = await catalogProductService.createCategory(v);
       const created = res?.data ?? res;
       await load();
       setCatModal(false); setCatName('');
@@ -81,7 +81,7 @@ export default function CategoryBrandManagerScreen({ navigation }) {
     if (!subParent?._id) { Alert.alert('Missing parent category'); return; }
     setBusy(true);
     try {
-      await wholesalerProductService.createSubCategory(v, subParent._id);
+      await catalogProductService.createSubCategory(v, subParent._id);
       await load();
       setSubModal(false); setSubName('');
     } catch (err) { Alert.alert('Failed', err?.message || 'Could not add sub-category.'); }
@@ -94,16 +94,16 @@ export default function CategoryBrandManagerScreen({ navigation }) {
     if (!v) return;
     setBusy(true);
     try {
-      await wholesalerProductService.createBrand(v);
+      await catalogProductService.createBrand(v);
       await load();
       setBrandModal(false); setBrandName('');
     } catch (err) { Alert.alert('Failed', err?.message || 'Could not add brand.'); }
     finally { setBusy(false); }
   };
 
-  const delCategory = (c) => confirmDelete(c, 'category', () => wholesalerProductService.deleteCategory(c._id));
-  const delSub      = (s) => confirmDelete(s, 'sub-category', () => wholesalerProductService.deleteSubCategory(s._id));
-  const delBrand    = (b) => confirmDelete(b, 'brand', () => wholesalerProductService.deleteBrand(b._id));
+  const delCategory = (c) => confirmDelete(c, 'category', () => catalogProductService.deleteCategory(c._id));
+  const delSub      = (s) => confirmDelete(s, 'sub-category', () => catalogProductService.deleteSubCategory(s._id));
+  const delBrand    = (b) => confirmDelete(b, 'brand', () => catalogProductService.deleteBrand(b._id));
   const confirmDelete = (item, label, fn) => {
     Alert.alert('Delete', `Delete "${item.name}" ${label}?`, [
       { text: 'Cancel', style: 'cancel' },

@@ -2,20 +2,38 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEYS = {
-  JWT_TOKEN:     '@wholesaler_jwt',
-  USER_DATA:     '@wholesaler_user',
-  FCM_TOKEN:     '@wholesaler_fcm',
-  NOTIFICATIONS: '@wholesaler_notifications',
-
-  // Registration flow state — persisted across app restarts
-  // Possible values:
-  //   null          → no registration in progress
-  //   'otp'         → registered but OTP not yet verified  (unused currently — kept for future)
-  //   'docs'        → OTP verified, documents not yet uploaded
-  //   'waiting'     → docs submitted, waiting for admin approval
-  REG_STEP:      '@wholesaler_reg_step',
-  REG_MOBILE:    '@wholesaler_reg_mobile',
+  JWT_TOKEN:     '@ezy_jwt',
+  USER_DATA:     '@ezy_user',
+  FCM_TOKEN:     '@ezy_fcm',
+  NOTIFICATIONS: '@ezy_notifications',
 };
+
+// Earlier builds stored on-device data under older key names. Copy it across
+// once so saved items (e.g. stone-calculation sheets) are not lost on update.
+const LEGACY_KEY_MAP = {
+  '@wholesaler_jwt':           '@ezy_jwt',
+  '@wholesaler_user':          '@ezy_user',
+  '@wholesaler_fcm':           '@ezy_fcm',
+  '@wholesaler_notifications': '@ezy_notifications',
+  '@wholesaler_field_options': '@ezy_field_options',
+  '@wholesaler_stone_sheets':  '@ezy_stone_sheets',
+  '@wholesaler_enquiry_seen':  '@ezy_enquiry_seen',
+};
+const LEGACY_DONE_KEY = '@ezy_keys_migrated';
+
+export async function migrateLegacyStorage() {
+  try {
+    if (await AsyncStorage.getItem(LEGACY_DONE_KEY)) return;
+    const oldKeys = Object.keys(LEGACY_KEY_MAP);
+    const rows = await AsyncStorage.multiGet(oldKeys);
+    const writes = rows
+      .filter(([, v]) => v != null)
+      .map(([k, v]) => [LEGACY_KEY_MAP[k], v]);
+    if (writes.length) await AsyncStorage.multiSet(writes);
+    await AsyncStorage.multiRemove(oldKeys);
+    await AsyncStorage.setItem(LEGACY_DONE_KEY, '1');
+  } catch (_) { /* best-effort */ }
+}
 
 export const getToken    = () => AsyncStorage.getItem(STORAGE_KEYS.JWT_TOKEN);
 export const setToken    = (t) => AsyncStorage.setItem(STORAGE_KEYS.JWT_TOKEN, t);
@@ -27,32 +45,3 @@ export const getUser   = async () => {
 };
 export const setUser    = (u) => AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(u));
 export const removeUser = () => AsyncStorage.removeItem(STORAGE_KEYS.USER_DATA);
-
-// ── Registration progress helpers ─────────────────────────────────────────
-
-/**
- * Save the current registration step so the app can resume after a restart.
- * @param {'otp'|'docs'|'waiting'} step
- * @param {string} mobile  — mobile number used during registration
- */
-export const setRegStep = (step, mobile) =>
-  Promise.all([
-    AsyncStorage.setItem(STORAGE_KEYS.REG_STEP,   step),
-    AsyncStorage.setItem(STORAGE_KEYS.REG_MOBILE, mobile ?? ''),
-  ]);
-
-/** Read back the saved step + mobile. Returns { step, mobile } or { step: null, mobile: null }. */
-export const getRegStep = async () => {
-  const [step, mobile] = await Promise.all([
-    AsyncStorage.getItem(STORAGE_KEYS.REG_STEP),
-    AsyncStorage.getItem(STORAGE_KEYS.REG_MOBILE),
-  ]);
-  return { step: step ?? null, mobile: mobile ?? null };
-};
-
-/** Clear registration progress — call after successful login or logout. */
-export const clearRegStep = () =>
-  Promise.all([
-    AsyncStorage.removeItem(STORAGE_KEYS.REG_STEP),
-    AsyncStorage.removeItem(STORAGE_KEYS.REG_MOBILE),
-  ]);

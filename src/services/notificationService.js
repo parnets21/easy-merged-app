@@ -1,20 +1,16 @@
-// src/services/notificationService.js
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿// src/services/notificationService.js
+//
+// Notifications use the same company-scoped endpoints as the web Notification
+// Management page (GET /notifications, PATCH /:id/read, PATCH /mark-all-read, DELETE).
+// Push registration: the backend keeps device tokens on the existing
+// /wholesaler/auth/fcm-token route (no common route exists yet — see report).
 import api from './api';
 
-const NOTIF_KEY = '@wholesaler_notifications';
-
 export const notificationService = {
-  list:        ()       => api.get('/wholesaler/notifications'),
-  markRead:    (id)     => api.patch(`/wholesaler/notifications/${id}/read`),
+  list:        (params) => api.get('/notifications', { params }),
+  markRead:    (id)     => api.patch(`/notifications/${id}/read`),
+  markAllRead: ()       => api.patch('/notifications/mark-all-read'),
+  remove:      (id)     => api.delete(`/notifications/${id}`),
+  removeAll:   ()       => api.delete('/notifications'),
   saveFCMToken:(token)  => api.post('/wholesaler/auth/fcm-token', { token }),
-  saveLocal: async (notification) => {
-    const existing = await notificationService.getLocal();
-    const updated = [notification, ...existing].slice(0, 100);
-    await AsyncStorage.setItem(NOTIF_KEY, JSON.stringify(updated));
-  },
-  getLocal: async () => {
-    const raw = await AsyncStorage.getItem(NOTIF_KEY);
-    return raw ? JSON.parse(raw) : [];
-  },
 };

@@ -23,7 +23,13 @@ export const BASE_URL = 'https://ezyenquiry-backend.onrender.com/api';
 // export const BASE_URL = 'http://localhost:5000/api';          // local USB (adb reverse)
 // export const BASE_URL = 'http://192.168.1.38:5000/api';       // local WiFi IP
 
-const TIMEOUT_MS = 20000; // 20s — generous for slow mobile networks
+// Called when the server rejects the session (401) so the app returns to login,
+// like the web app does. Registered by AuthContext.
+let onUnauthorized = null;
+export function setUnauthorizedHandler(fn) { onUnauthorized = typeof fn === 'function' ? fn : null; }
+const isAuthPath = (p) => String(p).startsWith('/auth/company-login') || String(p).startsWith('/auth/register');
+
+const TIMEOUT_MS = 45000; // 45s — covers a Render free-tier cold start
 
 async function request(method, path, data, params) {
   const token = await getToken().catch(() => null);
@@ -52,40 +58,28 @@ async function request(method, path, data, params) {
     options.body = JSON.stringify(data);
   }
 
-  // Timeout wrapper
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(
-      () =>
-        reject(
-          new Error(
-            'Request timed out.\n\nTroubleshooting:\n' +
-              '• Make sure the backend server is running\n' +
-              '• Phone and PC must be on the same WiFi network\n' +
-              `• Current server IP: ${BASE_URL}\n` +
-              '• Run ipconfig on PC to verify the IP is correct'
-          )
-        ),
-      TIMEOUT_MS
-    )
-  );
+  // Timeout wrapper (the timer is cleared as soon as the request settles).
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('The server did not respond in time. Check your internet connection and try again.')), TIMEOUT_MS);
+  });
 
   let response;
   try {
     response = await Promise.race([fetch(url, options), timeoutPromise]);
   } catch (networkErr) {
-    const msg = networkErr.message.includes('timed out')
+    const msg = networkErr.message.includes('did not respond')
       ? networkErr.message
-      : `Cannot reach server.\n\nTroubleshooting:\n` +
-        `• Start the backend: run start-backend.bat on your PC\n` +
-        `• Phone and PC must be on the same WiFi\n` +
-        `• Current server IP: ${BASE_URL}\n` +
-        `• Original error: ${networkErr.message}`;
+      : `Cannot reach the server. Check your internet connection and try again. (${networkErr.message})`;
     throw new Error(msg);
+  } finally {
+    clearTimeout(timer);
   }
 
   // 401 — clear stored token
-  if (response.status === 401) {
+  if (response.status === 401 && !isAuthPath(path)) {
     await removeToken().catch(() => {});
+    if (onUnauthorized) onUnauthorized();
   }
 
   let json;
@@ -109,7 +103,7 @@ async function request(method, path, data, params) {
 
 // Multipart upload — sends FormData. Do NOT set Content-Type; RN/fetch adds the
 // correct multipart boundary automatically.
-async function upload(path, formData) {
+async function upload(path, formData, method = 'POST') {
   const token = await getToken().catch(() => null);
   const headers = {};
   if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -117,7 +111,7 @@ async function upload(path, formData) {
   const url = `${BASE_URL}${path}`;
   let response;
   try {
-    response = await fetch(url, { method: 'POST', headers, body: formData });
+    response = await fetch(url, { method, headers, body: formData });
   } catch (networkErr) {
     throw new Error(`Upload failed. Cannot reach server.\n${networkErr.message}`);
   }

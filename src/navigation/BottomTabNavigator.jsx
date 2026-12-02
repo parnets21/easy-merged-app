@@ -10,7 +10,8 @@ import usePermissions from '../hooks/usePermissions';
 import DashboardScreen   from '../screens/dashboard/DashboardScreen';
 import EnquiryListScreen from '../screens/enquiry/EnquiryListScreen';
 import SalesListScreen   from '../screens/sales/SalesListScreen';
-import ProductListScreen from '../screens/product/ProductListScreen';
+import ProductTabScreen  from '../screens/product/ProductTabScreen';
+import MoreMenuScreen    from '../screens/settings/MoreMenuScreen';
 import ProfileScreen     from '../screens/settings/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
@@ -69,8 +70,9 @@ const styles = StyleSheet.create({
 const TABS = [
   { name: 'Dashboard', label: 'Home',      icon: 'home-outline',                   iconActive: 'home',                   component: DashboardScreen,   module: 'dashboard' },
   { name: 'Enquiries', label: 'Enquiries', icon: 'message-text-outline',           iconActive: 'message-text',           component: EnquiryListScreen, module: 'enquiries' },
-  { name: 'Products',  label: 'Products',  icon: 'package-variant-closed',         iconActive: 'package-variant',        component: ProductListScreen, module: 'products'  },
+  { name: 'Products',  label: 'Products',  icon: 'package-variant-closed',         iconActive: 'package-variant',        component: ProductTabScreen,  module: 'products'  },
   { name: 'Sales',     label: 'Sales',     icon: 'cash-multiple',                  iconActive: 'cash-multiple',          component: SalesListScreen,   module: 'sales'     },
+  { name: 'More',      label: 'More',      icon: 'view-grid-outline',              iconActive: 'view-grid',              component: MoreMenuScreen,    module: 'more'      },
   { name: 'Profile',   label: 'Profile',   icon: 'account-circle-outline',         iconActive: 'account-circle',         component: ProfileScreen,     module: 'profile'   },
 ];
 
@@ -98,7 +100,7 @@ export default function BottomTabNavigator() {
   const barHeight = 60 + (Platform.OS === 'ios' ? Math.max(insets.bottom, 20) : Math.max(insets.bottom, 8));
   const { can } = usePermissions();
   // Dashboard + Profile always shown; others gated by role.
-  const visibleTabs = TABS.filter(t => t.module === 'dashboard' || t.module === 'profile' || can(t.module));
+  const visibleTabs = TABS.filter(t => t.module === 'dashboard' || t.module === 'profile' || t.module === 'more' || can(t.module));
 
   return (
     <Tab.Navigator

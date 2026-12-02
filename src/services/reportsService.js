@@ -18,9 +18,7 @@ export const reportsService = {
   purchaseReport: (params) => api.get('/reports/purchases', { params }),
   supplierReport: (params) => api.get('/reports/suppliers', { params }),
   expenseReport:  (params) => api.get('/reports/expenses', { params }),
-  plReport:       (params) => api.get('/reports/profit-loss', { params }),
-  topProducts:    (params) => api.get('/reports/top-products', { params }),
-  topCustomers:   (params) => api.get('/reports/top-customers', { params }),
+  plReport:       (params) => api.get('/profit-loss', { params }),
   analyticsTrend: (params) => api.get('/reports/analytics', { params }),
   dashboard:      ()       => api.get('/reports/dashboard'),
 };

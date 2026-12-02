@@ -1,6 +1,6 @@
 // src/utils/permissions.js
 //
-// Role → module access for the Wholesaler side of the merged app.
+// Role → module access for the app.
 //
 // Two layers, same as the web application:
 //   1. LIVE permissions: the effective action map returned by the backend
@@ -13,11 +13,10 @@
 // Non-breaking rule: unknown role, Company Owner, or Super Admin → FULL access
 // in the static layer.
 //
-// Module keys used across the wholesaler app's feature areas.
+// Module keys used across the app's feature areas.
 export const ROLE_MODULES = {
   'Super Admin':   '*',
   'Company Owner': '*',
-  'Wholesaler':    '*',   // the registered wholesaler owner — full app
   'Manager': [
     'dashboard', 'profile', 'notifications', 'products', 'product_search',
     'inventory', 'stock_transfer', 'warehouses', 'enquiries', 'orders',
@@ -111,7 +110,7 @@ export function canAccess(role, moduleKey) {
   if (!role) return true;                 // not loaded yet → don't hide anything
   const mods = ROLE_MODULES[role];
   if (!mods) return true;                 // unknown role → full (fail open, non-breaking)
-  if (mods === '*') return true;          // owner/admin/wholesaler → full
+  if (mods === '*') return true;          // owner/admin → full
   return mods.includes(moduleKey);
 }
 

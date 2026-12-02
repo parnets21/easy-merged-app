@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import FormField from '../../components/FormField';
 import { orderService } from '../../services/orderService';
-import { wholesalerProductService } from '../../services/productService';
+import { catalogProductService } from '../../services/productService';
 import { employeeService } from '../../services/employeeService';
 import { theme } from '../../utils/theme';
 
@@ -40,7 +40,7 @@ export default function OrderEntryScreen({ navigation }) {
 
   useEffect(() => {
     setCatalogLoading(true);
-    wholesalerProductService.listCatalog({ mine: true, limit: 300 })
+    catalogProductService.listCatalog({ mine: true, limit: 300 })
       .then(res => setCatalog(res?.data?.products || res?.products || []))
       .catch(() => setCatalog([]))
       .finally(() => setCatalogLoading(false));

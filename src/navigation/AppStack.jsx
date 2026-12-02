@@ -45,21 +45,13 @@ import OrderStatusUpdateScreen  from '../screens/order/OrderStatusUpdateScreen';
 import OrderEntryScreen         from '../screens/order/OrderEntryScreen';
 
 // ── Products — View + Add ────────────────────────────────────
-import ProductDetailScreen      from '../screens/product/ProductDetailScreen';
 import AddProductScreen         from '../screens/product/AddProductScreen';
 import CategoryBrandManagerScreen from '../screens/product/CategoryBrandManagerScreen';
 
 // ── Purchase (Buy items) ─────────────────────────────────────
-import PurchaseEntryScreen      from '../screens/purchase/PurchaseEntryScreen';
-import PurchaseListScreen       from '../screens/purchase/PurchaseListScreen';
 
-// ── Quotations (request → admin quote → accept/reject) ───────
-import QuotationListScreen      from '../screens/quotation/QuotationListScreen';
-import ProductRequestScreen     from '../screens/quotation/ProductRequestScreen';
 
 // ── Invoices (generated after admin approves an order) ───────
-import InvoiceListScreen        from '../screens/invoice/InvoiceListScreen';
-import InvoiceDetailScreen      from '../screens/invoice/InvoiceDetailScreen';
 
 // ── Dispatch ─────────────────────────────────────────────────
 import DispatchEntryScreen      from '../screens/dispatch/DispatchEntryScreen';
@@ -83,6 +75,7 @@ import SalesReportScreen        from '../screens/sales/SalesReportScreen';
 import PaymentReceivableScreen  from '../screens/payment/PaymentReceivableScreen';
 import PaymentPayableScreen     from '../screens/payment/PaymentPayableScreen';
 import PaymentEntryScreen       from '../screens/payment/PaymentEntryScreen';
+import PaymentVerificationScreen from '../screens/payment/PaymentVerificationScreen';
 
 // ── Accounts ─────────────────────────────────────────────────
 import CustomerLedgerScreen    from '../screens/accounts/CustomerLedgerScreen';
@@ -114,8 +107,36 @@ import ProfileScreen            from '../screens/settings/ProfileScreen';
 import SubscriptionPlanScreen   from '../screens/settings/SubscriptionPlanScreen';
 import DocumentListScreen       from '../screens/settings/DocumentListScreen';
 
+// ── Web-parity generic modules (suppliers, GRN, HR, ...) ──
+import ModuleListScreen       from '../screens/modules/ModuleListScreen';
+import ModuleDetailScreen     from '../screens/modules/ModuleDetailScreen';
+import ModuleFormScreen       from '../screens/modules/ModuleFormScreen';
+import RolePermissionsScreen from '../screens/modules/RolePermissionsScreen';
+import GRNFormScreen               from '../screens/purchase/GRNFormScreen';
+import MarketplacePOFormScreen     from '../screens/purchase/MarketplacePOFormScreen';
+import MarketplacePODecisionScreen from '../screens/purchase/MarketplacePODecisionScreen';
+import PayrollScreen               from '../screens/hr/PayrollScreen';
+import HrDashboardScreen          from '../screens/hr/HrDashboardScreen';
+import HrSettingsScreen           from '../screens/hr/HrSettingsScreen';
+import EmployeeDocumentsScreen    from '../screens/hr/EmployeeDocumentsScreen';
+import OnboardingDetailScreen     from '../screens/hr/OnboardingDetailScreen';
+import InvoiceDocumentScreen      from '../screens/invoice/InvoiceDocumentScreen';
+import PurchaseLedgerScreen       from '../screens/tools/PurchaseLedgerScreen';
+import PurchaseSheetFormScreen    from '../screens/tools/PurchaseSheetFormScreen';
+
+// Old route names -> web-parity module screens
+const moduleRoute = (moduleId, Comp) => function ModuleRoute(props) {
+  return <Comp {...props} route={{ ...props.route, params: { ...(props.route?.params || {}), moduleId } }} />;
+};
+const PurchaseEntryRoute = moduleRoute('purchases', ModuleFormScreen);
+const PurchaseListRoute  = moduleRoute('purchases', ModuleListScreen);
+const InvoiceListRoute   = moduleRoute('invoices', ModuleListScreen);
+
 // ── Tools ─────────────────────────────────────────────────────
 import StoneCalculationScreen   from '../screens/tools/StoneCalculationScreen';
+import SampleBillScreen         from '../screens/inventory/SampleBillScreen';
+import SalesSheetFormScreen     from '../screens/tools/SalesSheetFormScreen';
+import SalesSheetViewScreen     from '../screens/tools/SalesSheetViewScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -133,8 +154,7 @@ export default function AppStack() {
 
       {/* ── Enquiry ── */}
       <Stack.Screen name="EnquiryDetail"     component={guard('enquiries', EnquiryDetailScreen)}     options={{ headerShown: false }} />
-      {/* A wholesaler may also RAISE a broadcast — it goes to every retailer,
-          every wholesaler and the Admin team (backend `broadcastEnquiry`). */}
+      {/* A company can also RAISE a broadcast enquiry (same as the web). */}
       <Stack.Screen name="CreateEnquiry"     component={guard('enquiries', CreateEnquiryScreen)}     options={{ headerShown: false }} />
 
       {/* ── Orders ── */}
@@ -144,7 +164,6 @@ export default function AppStack() {
       <Stack.Screen name="OrderStatusUpdate" component={guard('orders', OrderStatusUpdateScreen)} options={{ ...H, title: 'Update Status' }} />
 
       {/* ── Products ── */}
-      <Stack.Screen name="ProductDetail" component={guard('products', ProductDetailScreen)} options={{ headerShown: false }} />
       <Stack.Screen name="AddProduct"    component={guard('products', AddProductScreen)}    options={{ headerShown: false }} />
       <Stack.Screen name="CategoryBrandManager" component={guard('products', CategoryBrandManagerScreen)} options={{ headerShown: false }} />
       {/* Web parity: Products > Product List / Partner Products / Recycle Bin */}
@@ -157,16 +176,14 @@ export default function AppStack() {
       <Stack.Screen name="ShowroomEnquiries"  component={guard('enquiries', ShowroomEnquiriesScreen)}   options={{ headerShown: false }} />
 
       {/* ── Purchase (Buy) ── */}
-      <Stack.Screen name="PurchaseEntry" component={guard('purchases', PurchaseEntryScreen)} options={{ headerShown: false }} />
-      <Stack.Screen name="PurchaseList"  component={guard('purchases', PurchaseListScreen)}  options={{ headerShown: false }} />
+      {/* Old routes now open the web-parity Purchase Management module */}
+      <Stack.Screen name="PurchaseEntry" component={guard('purchases', PurchaseEntryRoute)} options={{ headerShown: false }} />
+      <Stack.Screen name="PurchaseList"  component={guard('purchases', PurchaseListRoute)}  options={{ headerShown: false }} />
 
-      {/* ── Quotations ── */}
-      <Stack.Screen name="QuotationList"  component={guard('quotations', QuotationListScreen)}  options={{ headerShown: false }} />
-      <Stack.Screen name="ProductRequest" component={guard('quotations', ProductRequestScreen)} options={{ headerShown: false }} />
 
       {/* ── Invoices ── */}
-      <Stack.Screen name="InvoiceList"   component={guard('invoices', InvoiceListScreen)}   options={{ headerShown: false }} />
-      <Stack.Screen name="InvoiceDetail" component={guard('invoices', InvoiceDetailScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="InvoiceList"   component={guard('invoices', InvoiceListRoute)}   options={{ headerShown: false }} />
+      <Stack.Screen name="InvoiceDetail" component={guard('invoices', InvoiceDocumentScreen)} options={{ headerShown: false }} />
 
       {/* ── Dispatch ── */}
       <Stack.Screen name="DispatchEntry"     component={guard('dispatches', DispatchEntryScreen)}     options={{ ...H, title: 'New Dispatch' }} />
@@ -189,6 +206,7 @@ export default function AppStack() {
       {/* ── Payments ── */}
       <Stack.Screen name="PaymentReceivable" component={guard('payments', PaymentReceivableScreen)} options={{ ...H, title: 'Payment Receivable' }} />
       <Stack.Screen name="PaymentPayable"    component={guard('payments', PaymentPayableScreen)}    options={{ ...H, title: 'Payment Payable' }} />
+      <Stack.Screen name="PaymentVerification" component={guard('payments', PaymentVerificationScreen)} options={{ headerShown: false }} />
       <Stack.Screen name="PaymentEntry"      component={guard('payments', PaymentEntryScreen)}      options={{ ...H, title: 'Payment Entry' }} />
 
       {/* ── Accounts ── */}
@@ -205,6 +223,7 @@ export default function AppStack() {
       <Stack.Screen name="Inventory"     component={guard('inventory', InventoryScreen)}   options={{ ...H, title: 'Stock Management' }} />
       <Stack.Screen name="StockAdjust"   component={guard('inventory', StockAdjustScreen)} options={{ headerShown: false }} />
       <Stack.Screen name="StockTransfer" component={guard('stock_transfer', StockTransferScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="SampleBill"    component={guard('inventory', SampleBillScreen)}  options={{ headerShown: false }} />
       <Stack.Screen name="WarehouseList" component={guard('warehouses', WarehouseListScreen)}     options={{ headerShown: false }} />
 
       {/* ── Notifications & Reports ── */}
@@ -221,6 +240,24 @@ export default function AppStack() {
       <Stack.Screen name="Profile"          component={ProfileScreen}          options={{ ...H, title: 'My Profile' }} />
       <Stack.Screen name="SubscriptionPlan" component={SubscriptionPlanScreen} options={{ ...H, title: 'Subscription' }} />
 
+      {/* ── Web-parity modules ── */}
+      <Stack.Screen name="ModuleList"   component={ModuleListScreen}   options={{ headerShown: false }} />
+      <Stack.Screen name="ModuleDetail" component={ModuleDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ModuleForm"   component={ModuleFormScreen}   options={{ headerShown: false }} />
+      <Stack.Screen name="RolePermissions" component={RolePermissionsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="GRNForm" component={guard('purchases', GRNFormScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="MarketplacePOForm" component={guard('purchases', MarketplacePOFormScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="MarketplacePODecision" component={guard('purchases', MarketplacePODecisionScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="Payroll" component={guard('employees', PayrollScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="HrDashboard" component={guard('employees', HrDashboardScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="HrSettings" component={guard('hr_settings', HrSettingsScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="EmployeeDocuments" component={guard('employee_master', EmployeeDocumentsScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="OnboardingDetail" component={guard('onboarding', OnboardingDetailScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="InvoiceDocument" component={guard('invoices', InvoiceDocumentScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="PurchaseLedger" component={guard('stone_calc', PurchaseLedgerScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="PurchaseSheetForm" component={guard('stone_calc', PurchaseSheetFormScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="SalesSheetForm" component={guard('stone_calc', SalesSheetFormScreen)} options={{ headerShown: false }} />
+      <Stack.Screen name="SalesSheetView" component={guard('stone_calc', SalesSheetViewScreen)} options={{ headerShown: false }} />
       {/* ── Tools ── */}
       <Stack.Screen name="StoneCalculation" component={StoneCalculationScreen} options={{ headerShown: false }} />
     </Stack.Navigator>

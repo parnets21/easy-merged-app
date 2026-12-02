@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../../utils/theme';
-import { getToken, getRegStep } from '../../utils/storage';
 
 const LOGO = require('../../assets/logo.png');
 
@@ -40,48 +39,8 @@ export default function SplashScreen({ navigation }) {
       }),
     ]).start();
 
-    // ── Smart navigation after 3 s ───────────────────────────────────────
-    // Decision table:
-    //   JWT token present          → RootNavigator handles it (AppStack / PendingStack)
-    //                                 so just go to Welcome; RootNavigator will redirect
-    //   reg_step = 'docs'          → Registration done, documents not yet uploaded
-    //                                 → resume at DocumentUpload
-    //   reg_step = 'waiting'       → Docs submitted, waiting for approval
-    //                                 → resume at ApprovalWaiting
-    //   no step saved              → Fresh install or completed user → Welcome
-    const timer = setTimeout(async () => {
-      try {
-        // If a JWT already exists the user is logged-in; RootNavigator will
-        // route them to AppStack/PendingStack automatically — nothing to do here.
-        const storedToken = await getToken();
-        if (storedToken) {
-          navigation.replace('Welcome');
-          return;
-        }
-
-        // No JWT — check if a registration was started but not finished
-        const { step, mobile } = await getRegStep();
-
-        if (step === 'docs') {
-          // Registration form submitted, OTP verified, docs not yet uploaded
-          navigation.replace('DocumentUpload', { mobile: mobile ?? '' });
-          return;
-        }
-
-        if (step === 'waiting') {
-          // Docs uploaded, waiting for admin approval
-          navigation.replace('ApprovalWaiting');
-          return;
-        }
-
-        // Default — fresh install or no pending registration
-        navigation.replace('Welcome');
-      } catch (_) {
-        // Storage read failed — safe fallback
-        navigation.replace('Welcome');
-      }
-    }, 3000);
-
+    // Show the brand splash briefly, then go to the mobile-number login.
+    const timer = setTimeout(() => navigation.replace('Login'), 2000);
     return () => clearTimeout(timer);
   }, [navigation, fadeAnim, scaleAnim, textSlide]);
 
@@ -122,7 +81,7 @@ export default function SplashScreen({ navigation }) {
         <Text style={styles.appName}>EzyEnquiry</Text>
         <View style={styles.taglineRow}>
           <View style={styles.taglineDash} />
-          <Text style={styles.tagline}>Wholesaler Business Management</Text>
+          <Text style={styles.tagline}>Enquiry & Business Management</Text>
           <View style={styles.taglineDash} />
         </View>
       </Animated.View>

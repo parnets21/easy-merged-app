@@ -7,7 +7,7 @@ import {
 import FormField from '../../components/FormField';
 import PrimaryButton from '../../components/PrimaryButton';
 import { salesService } from '../../services/salesService';
-import { wholesalerProductService } from '../../services/productService';
+import { catalogProductService } from '../../services/productService';
 import { calculateLineTotal, formatCurrency } from '../../utils/formatters';
 import { theme } from '../../utils/theme';
 
@@ -35,7 +35,7 @@ export default function SalesEntryScreen({ navigation }) {
   useEffect(() => {
     setCatalogLoading(true);
     // Products this wholesaler sells (their own catalog).
-    wholesalerProductService.listCatalog({ mine: true, limit: 300 })
+    catalogProductService.listCatalog({ mine: true, limit: 300 })
       .then(res => setCatalog(res?.data?.products || res?.products || []))
       .catch(() => setCatalog([]))
       .finally(() => setCatalogLoading(false));

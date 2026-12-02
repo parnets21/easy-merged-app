@@ -39,10 +39,6 @@ export const enquiryService = {
   /** Alias of `update` — the named `reply` endpoint for manual enquiries. */
   reply:  (id, data)    => api.patch(`/enquiries/${id}`, data),
 
-  /** Wholesaler rejects / withdraws from an enquiry. */
-  cancel: (id, reason = '') =>
-    api.patch(`/enquiries/${id}/cancel`, { reason }),
-
   // ── Marketplace offers (retailer enquiries with buyer_company_id) ──
   // Structured offer (unit_price, gst_percent, charges…) via EnquiryOffer flow.
   sendOffer:   (id, data) => api.post(`/enquiries/${id}/offers`, data),
@@ -67,9 +63,6 @@ export const enquiryService = {
   listReplyHistory: (enquiryId) => api.get(`/enquiries/${enquiryId}/reply-history`),
   createReplyHistory: (enquiryId, data) => api.post(`/enquiries/${enquiryId}/reply-history`, data),
 
-  // ── Offers (the seller quotes, the retailer accepts/declines) ──
-  respondToOffer: (enquiryId, offerId, action) =>
-    api.patch(`/enquiries/${enquiryId}/offers/${offerId}`, { action }),
 };
 
 export default enquiryService;

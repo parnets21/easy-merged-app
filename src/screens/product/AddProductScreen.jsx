@@ -18,7 +18,7 @@ import { pick, types, isErrorWithCode, errorCodes } from '@react-native-document
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FormField from '../../components/FormField';
 import Icon from '../../components/Icon';
-import { wholesalerProductService } from '../../services/productService';
+import { catalogProductService } from '../../services/productService';
 import { fieldOptionsService } from '../../services/fieldOptionsService';
 import { BASE_URL } from '../../services/api';
 import { theme } from '../../utils/theme';
@@ -32,7 +32,7 @@ const MUTED  = theme.colors.textSecondary;
 const BORDER = theme.colors.border;
 
 const IMG_HOST = BASE_URL.replace(/\/api\/?$/, '');
-const resolveImg = (u) => (!u ? null : /^https?:\/\//.test(u) ? u : `${IMG_HOST}${u}`);
+const resolveImg = (u) => (!u ? null : /^(https?|file|content):/.test(u) ? u : `${IMG_HOST}${u}`);
 const numOnly = (v) => String(v).replace(/[^0-9.]/g, '');
 
 export default function AddProductScreen({ navigation, route }) {
@@ -41,7 +41,6 @@ export default function AddProductScreen({ navigation, route }) {
 
   const [saving, setSaving]       = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [pdfUploading, setPdfUploading] = useState(false);
   const [errors, setErrors]       = useState({});
 
   // Taxonomy (own categories + brands)
@@ -70,7 +69,8 @@ export default function AddProductScreen({ navigation, route }) {
   });
 
   const [imageUrls, setImageUrls] = useState(Array.isArray(editing?.image_urls) ? editing.image_urls : []);
-  const [catalogPdf, setCatalogPdf] = useState(editing?.catalog_pdf_url || '');
+  const [warehouses, setWarehouses] = useState([]);
+  const [warehouseId, setWarehouseId] = useState('');
 
   // Modals: add category / sub / brand / unit picker
   const [modal, setModal] = useState(null);   // 'category' | 'sub' | 'brand' | 'unit' | select:{field}
@@ -132,7 +132,7 @@ export default function AddProductScreen({ navigation, route }) {
   const loadTaxonomy = async () => {
     setTaxLoading(true);
     try {
-      const res = await wholesalerProductService.getTaxonomy();
+      const res = await catalogProductService.getTaxonomy();
       const data = res?.data ?? res ?? {};
       const next = { categories: data.categories || [], brands: data.brands || [] };
       setTaxonomy(next);
@@ -146,6 +146,15 @@ export default function AddProductScreen({ navigation, route }) {
     }
   };
   useEffect(() => { loadTaxonomy(); }, []);
+  // Warehouses for the opening-stock location (same list the web form uses).
+  useEffect(() => {
+    catalogProductService.listWarehouses()
+      .then(list => {
+        setWarehouses(list);
+        if (list.length === 1) setWarehouseId(list[0]._id);
+      })
+      .catch(() => setWarehouses([]));
+  }, []);
 
   // Pre-select when editing.
   useEffect(() => {
@@ -182,7 +191,7 @@ export default function AddProductScreen({ navigation, route }) {
     if (!val) return;
     try {
       if (modal === 'category') {
-        const res = await wholesalerProductService.createCategory(val);
+        const res = await catalogProductService.createCategory(val);
         const cat = res?.data ?? res;
         const fresh = await loadTaxonomy();
         const picked = (fresh.categories || []).find(
@@ -192,7 +201,7 @@ export default function AddProductScreen({ navigation, route }) {
         setSubCategory(null);
       } else if (modal === 'sub') {
         if (!category?._id) { Alert.alert('Select a category first'); return; }
-        const res = await wholesalerProductService.createSubCategory(val, category._id);
+        const res = await catalogProductService.createSubCategory(val, category._id);
         const sub = res?.data ?? res;
         const fresh = await loadTaxonomy();
         // Re-point category to the fresh object so its sub_categories include the new one.
@@ -203,7 +212,7 @@ export default function AddProductScreen({ navigation, route }) {
         );
         setSubCategory(picked || sub);
       } else if (modal === 'brand') {
-        const res = await wholesalerProductService.createBrand(val);
+        const res = await catalogProductService.createBrand(val);
         const br = res?.data ?? res;
         const fresh = await loadTaxonomy();
         const picked = (fresh.brands || []).find(
@@ -223,31 +232,15 @@ export default function AddProductScreen({ navigation, route }) {
       const results = await pick({ allowMultiSelection: false, type: [types.images], mode: 'import' });
       if (!results?.length) return;
       const file = results[0];
-      setUploading(true);
-      const res = await wholesalerProductService.uploadImage({ uri: file.uri, name: file.name, type: file.type });
-      const url = res?.data?.url || res?.url;
-      if (url) setImageUrls(prev => [...prev, url]);
+      // Sent together with the product (same multipart request the web form uses).
+      setImageUrls(prev => [...prev, catalogProductService.stageImage({ uri: file.uri, name: file.name, type: file.type })]);
     } catch (err) {
       if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) return;
-      Alert.alert('Upload failed', err?.message || 'Could not upload the image.');
-    } finally { setUploading(false); }
+      Alert.alert('Could not add the image', err?.message || 'Please try again.');
+    }
   };
   const removeImage = (url) => setImageUrls(prev => prev.filter(u => u !== url));
 
-  const pickPdf = async () => {
-    try {
-      const results = await pick({ allowMultiSelection: false, type: [types.pdf], mode: 'import' });
-      if (!results?.length) return;
-      const file = results[0];
-      setPdfUploading(true);
-      const res = await wholesalerProductService.uploadDoc({ uri: file.uri, name: file.name, type: file.type });
-      const url = res?.data?.url || res?.url;
-      if (url) setCatalogPdf(url);
-    } catch (err) {
-      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) return;
-      Alert.alert('Upload failed', err?.message || 'Could not upload the PDF.');
-    } finally { setPdfUploading(false); }
-  };
 
   // ── Save ───────────────────────────────────────────────────
   const handleSave = async () => {
@@ -256,6 +249,7 @@ export default function AddProductScreen({ navigation, route }) {
     if (!name.trim()) e.name = 'Product name is required';
     fields.forEach(f => { if (f.required && !String(attrs[f.key] ?? '').trim()) e[f.key] = `${f.label} is required`; });
     if (!prices.purchase_price) e.purchase_price = 'Purchase price required';
+    if (!editing && Number(prices.opening_stock) > 0 && !warehouseId) e.warehouse = 'Select a warehouse for the opening stock';
     setErrors(e);
     if (Object.keys(e).length) {
       Alert.alert('Missing details', Object.values(e)[0]);
@@ -294,16 +288,16 @@ export default function AddProductScreen({ navigation, route }) {
       mrp:            prices.mrp || 0,
       opening_stock:  prices.opening_stock || 0,
       image_urls: imageUrls,
-      catalog_pdf_url: catalogPdf,
+      ...(!editing && Number(prices.opening_stock) > 0 ? { warehouse_id: warehouseId } : {}),
     };
 
     setSaving(true);
     try {
       if (editing) {
-        await wholesalerProductService.update(editing._id, payload);
+        await catalogProductService.update(editing._id, payload);
         Alert.alert('Success', 'Product updated.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
       } else {
-        await wholesalerProductService.create(payload);
+        await catalogProductService.create(payload);
         Alert.alert('Success', 'Product added to your catalogue.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
       }
     } catch (err) {
@@ -480,6 +474,19 @@ export default function AddProductScreen({ navigation, route }) {
                   <TextInput style={styles.input} value={prices.opening_stock} onChangeText={t => setPrice('opening_stock', numOnly(t))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor="#B8C0CC" />
                 </View>
               </View>
+              {!editing && Number(prices.opening_stock) > 0 ? (
+                <View>
+                  <Text style={styles.fieldLabel}>Opening stock warehouse *</Text>
+                  <View style={styles.chipWrap}>
+                    {warehouses.map(w => (
+                      <TouchableOpacity key={w._id} style={[styles.pick, warehouseId === w._id && styles.pickOn]} onPress={() => setWarehouseId(w._id)} activeOpacity={0.8}>
+                        <Text style={[styles.pickText, warehouseId === w._id && styles.pickTextOn]}>{w.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                    {warehouses.length === 0 ? <Text style={styles.muted}>No active warehouse. Add one under Warehouses first.</Text> : null}
+                  </View>
+                </View>
+              ) : null}
               <Text style={styles.fieldLabel}>HSN Code</Text>
               <TextInput style={styles.input} value={prices.hsn_code} onChangeText={t => setPrice('hsn_code', t)} placeholder="Optional" placeholderTextColor="#B8C0CC" />
             </View>
@@ -501,22 +508,7 @@ export default function AddProductScreen({ navigation, route }) {
                   <Text style={styles.imgAddText}>{uploading ? 'Uploading…' : 'Add'}</Text>
                 </TouchableOpacity>
               </View>
-              {catalogPdf ? (
-                <View style={styles.pdfRow}>
-                  <Icon name="file-pdf-box" size={22} color="#DC2626" />
-                  <Text style={styles.pdfName} numberOfLines={1}>Catalogue attached</Text>
-                  <TouchableOpacity onPress={() => setCatalogPdf('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Icon name="close-circle" size={18} color={MUTED} />
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <TouchableOpacity style={styles.pdfBtn} onPress={pickPdf} disabled={pdfUploading} activeOpacity={0.8}>
-                  <Icon name={pdfUploading ? 'progress-upload' : 'file-upload-outline'} size={20} color={ORANGE} />
-                  <Text style={styles.pdfBtnText}>{pdfUploading ? 'Uploading…' : 'Attach PDF (optional)'}</Text>
-                </TouchableOpacity>
-              )}
             </View>
-
             <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
               <Icon name="content-save-outline" size={18} color="#fff" />
               <Text style={styles.saveBtnText}>{saving ? 'Saving…' : (editing ? 'Save Changes' : 'Add Product')}</Text>

@@ -21,12 +21,12 @@ const SECTIONS = [
   {
     title: '1. Acceptance of Terms',
     body:
-      'By accessing or using the EzyEnquiry Wholesaler application ("App"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the App.',
+      'By accessing or using the EzyEnquiry application ("App"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the App.',
   },
   {
     title: '2. Use of the App',
     body:
-      'The App is intended for registered wholesale business owners and their authorised staff. You agree to:\n\n• Provide accurate and complete registration information.\n• Keep your login credentials confidential.\n• Not use the App for any unlawful or unauthorised purpose.\n• Not attempt to reverse-engineer, copy, or distribute any part of the App.',
+      'The App is intended for registered business owners and their authorised staff. You agree to:\n\n• Provide accurate and complete registration information.\n• Keep your login credentials confidential.\n• Not use the App for any unlawful or unauthorised purpose.\n• Not attempt to reverse-engineer, copy, or distribute any part of the App.',
   },
   {
     title: '3. Account Registration & Approval',
@@ -97,7 +97,7 @@ export default function TermsOfServiceScreen({ navigation }) {
       <View style={styles.card}>
         <Text style={styles.intro}>
           Please read these Terms of Service carefully before using the EzyEnquiry
-          Wholesaler App. These terms outline your rights and responsibilities as a user.
+          EzyEnquiry App. These terms outline your rights and responsibilities as a user.
         </Text>
 
         {SECTIONS.map((s) => (

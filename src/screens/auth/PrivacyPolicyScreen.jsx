@@ -21,7 +21,7 @@ const SECTIONS = [
   {
     title: '1. Information We Collect',
     body:
-      'When you register and use the EzyEnquiry Wholesaler App, we collect:\n\n• Business information: company name, owner name, business type, GST/PAN numbers.\n• Contact details: mobile number, email address, business address.\n• KYC documents: GST certificate, PAN card, trade license, registration certificate.\n• Device information: device type, OS version, FCM push token (for notifications).\n• Usage data: screens visited, actions performed, timestamps.',
+      'When you register and use the EzyEnquiry App, we collect:\n\n• Business information: company name, owner name, business type, GST/PAN numbers.\n• Contact details: mobile number, email address, business address.\n• KYC documents: GST certificate, PAN card, trade license, registration certificate.\n• Device information: device type, OS version, FCM push token (for notifications).\n• Usage data: screens visited, actions performed, timestamps.',
   },
   {
     title: '2. How We Use Your Information',
@@ -108,7 +108,7 @@ export default function PrivacyPolicyScreen({ navigation }) {
         <Text style={styles.intro}>
           EzyEnquiry is committed to protecting your privacy. This Privacy Policy
           explains how we collect, use, and safeguard your information when you use
-          our Wholesaler App.
+          our App.
         </Text>
 
         {SECTIONS.map((s) => (

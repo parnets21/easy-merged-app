@@ -13,7 +13,7 @@
 //   { "<enquiryId>": "<ISO updated_at we last saw>" }
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const KEY = '@wholesaler_enquiry_seen';
+const KEY = '@ezy_enquiry_seen';
 
 async function readMap() {
   try {

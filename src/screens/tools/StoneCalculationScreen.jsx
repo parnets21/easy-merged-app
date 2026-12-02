@@ -29,6 +29,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import { theme } from '../../utils/theme';
 import { stoneService } from '../../services/stoneService';
+import LocalDataImportBanner from '../../components/LocalDataImportBanner';
+import usePermissions from '../../hooks/usePermissions';
+import { sheetFinalTotal } from '../../utils/salesCalc';
+import { shareSalesSheetPdf } from '../../utils/salesSheetPdf';
 import {
   UNITS, AREA_SYMBOL, unitLabel, rowArea, sumArea, fmtArea,
   STONE_PRODUCTS, productMeta,
@@ -44,6 +48,7 @@ const MUTED  = '#64748B';
 const BORDER = '#E2E8F0';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
+const inrText = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const fmtDate = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -53,17 +58,22 @@ const fmtDate = (iso) => {
 /* ═══════════════════════════════════════════════════════════ */
 export default function StoneCalculationScreen({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { canPerform } = usePermissions();
   const [view, setView]     = useState('list');
   const [sheets, setSheets] = useState([]);
   const [active, setActive] = useState(null);
   const [search, setSearch] = useState('');
   const [newFor, setNewFor] = useState(null);
 
+  const [loadError, setLoadError] = useState('');
   const refresh = useCallback(async () => {
-    setSheets(await stoneService.list());
+    try { setSheets(await stoneService.list()); setLoadError(''); }
+    catch (e) { setLoadError(e?.message || 'Could not load your sheets.'); }
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+  // sales / purchase sheets are edited on their own screens: reload when coming back
+  useEffect(() => navigation.addListener('focus', refresh), [navigation, refresh]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -76,21 +86,41 @@ export default function StoneCalculationScreen({ navigation }) {
   }, [sheets, search]);
 
   const openNew  = (sheet) => { setActive(sheet); setView('edit'); };
-  const openEdit = (sheet) => { setActive(sheet); setView('edit'); };
-  const openView = (sheet) => { setActive(sheet); setView('view'); };
+  const openEdit = (sheet) => {
+    if (sheet.sheetType === 'sales') { navigation.navigate('SalesSheetForm', { sheet }); return; }
+    setActive(sheet); setView('edit');
+  };
+  const openView = (sheet) => {
+    if (sheet.sheetType === 'sales') { navigation.navigate('SalesSheetView', { sheetId: sheet.id }); return; }
+    setActive(sheet); setView('view');
+  };
 
   const handleDelete = (sheet) => {
+    if (sheet.sheetType === 'sales' && !canPerform('stone_calc', 'delete')) {
+      Alert.alert('Not allowed', 'You do not have permission to delete Stone Calculator records.');
+      return;
+    }
     Alert.alert(
       'Delete Sheet',
       `Delete "${sheet.party}" (${productMeta(sheet.product).label})?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: async () => { await stoneService.remove(sheet.id); refresh(); } },
+        { text: 'Delete', style: 'destructive', onPress: async () => {
+          try {
+            // the server also gives a deleted sale's slabs back to the purchased block
+            await stoneService.remove(sheet.id);
+          } catch (e) { Alert.alert('Could not delete', e?.message || 'Please try again.'); }
+          refresh();
+        } },
       ],
     );
   };
 
   const handleShare = async (sheet) => {
+    if (sheet.sheetType === 'sales') {
+      try { await shareSalesSheetPdf(sheet); } catch (e) { Alert.alert('Could not create the PDF', e?.message || 'Please try again.'); }
+      return;
+    }
     const meta = productMeta(sheet.product);
     const lines = [
       `${sheet.party} — ${meta.label}${sheet.name ? ` (${sheet.name})` : ''}`,
@@ -147,9 +177,11 @@ export default function StoneCalculationScreen({ navigation }) {
 
       {view === 'list' && (
         <ListView
+          loadError={loadError} onRetry={refresh}
           sheets={filtered}
           search={search} setSearch={setSearch}
           onNew={setNewFor}
+          onNewSales={() => navigation.navigate('SalesSheetForm')}
           onView={openView} onEdit={openEdit}
           onDelete={handleDelete} onShare={handleShare}
         />
@@ -175,9 +207,15 @@ export default function StoneCalculationScreen({ navigation }) {
 /* ═══════════════════════════════════════════════════════════
    LIST VIEW
 ═══════════════════════════════════════════════════════════ */
-function ListView({ sheets, search, setSearch, onNew, onView, onEdit, onDelete, onShare }) {
+function ListView({ sheets, search, setSearch, onNew, onNewSales, onView, onEdit, onDelete, onShare, loadError, onRetry }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <LocalDataImportBanner onImported={onRetry} />
+      {loadError ? (
+        <TouchableOpacity onPress={onRetry} style={styles.loadError} activeOpacity={0.8}>
+          <Text style={styles.loadErrorText}>{loadError} Tap to retry.</Text>
+        </TouchableOpacity>
+      ) : null}
       {/* Product select — full-width accent rows */}
       <Text style={styles.blockTitle}>Start a New Sheet</Text>
       <View style={{ gap: 10, marginBottom: 24 }}>
@@ -197,6 +235,21 @@ function ListView({ sheets, search, setSearch, onNew, onView, onEdit, onDelete, 
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Sales sheet: customer, slabs from purchased blocks, rates, PDF */}
+      <TouchableOpacity activeOpacity={0.85} onPress={onNewSales} style={[styles.productRow, styles.salesRow]}>
+        <View style={[styles.productStripe, { backgroundColor: NAVY }]} />
+        <View style={[styles.productIcon, styles.salesIconBg]}>
+          <Icon name="receipt-text-outline" size={24} color={NAVY} />
+        </View>
+        <View style={styles.flex1}>
+          <Text style={styles.productName}>Sales Sheet</Text>
+          <Text style={styles.productHint}>Bill a customer for slabs with rates and a PDF</Text>
+        </View>
+        <View style={[styles.productPlus, { backgroundColor: NAVY }]}>
+          <Icon name="plus" size={18} color="#fff" />
+        </View>
+      </TouchableOpacity>
 
       {/* My Sheets */}
       <Text style={styles.blockTitle}>My Sheets</Text>
@@ -229,6 +282,8 @@ function ListView({ sheets, search, setSearch, onNew, onView, onEdit, onDelete, 
                 <View style={styles.ticketTop}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.ticketParty} numberOfLines={1}>{s.party || '—'}</Text>
+                    {s.sheetType === 'sales' ? <Text style={styles.ticketName} numberOfLines={1}>{`Sales · ${s.sheetNo || ''} · ${inrText(sheetFinalTotal(s))}`}</Text> : null}
+                    {s.sheetType === 'sales' ? <Text style={styles.ticketName} numberOfLines={1}>{['Sales', s.sheetNo, inrText(sheetFinalTotal(s))].filter(Boolean).join(' · ')}</Text> : null}
                     <View style={styles.ticketTagRow}>
                       <View style={[styles.ticketTag, { backgroundColor: meta.bg }]}>
                         <Icon name={meta.icon} size={12} color={meta.color} />
@@ -486,15 +541,18 @@ function EditView({ sheet, onSaved }) {
   const save = async () => {
     setSaving(true);
     const payload = {
-      product: sheet.product, name: sheet.name, party: sheet.party, date: sheet.date,
+      sheetType: 'purchase', product: sheet.product, name: sheet.name, party: sheet.party, date: sheet.date,
       inputUnit, outputUnit, rows, total,
       price: parseFloat(price) || 0,
       amount,
     };
-    if (sheet.id) await stoneService.update(sheet.id, payload);
-    else          await stoneService.create(payload);
-    setSaving(false);
-    onSaved();
+    try {
+      if (sheet.id) await stoneService.update(sheet.id, payload, sheet.version);
+      else          await stoneService.create(payload);
+      onSaved();
+    } catch (e) {
+      Alert.alert('Could not save', e?.message || 'Please try again.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -708,6 +766,11 @@ function SheetView({ sheet, onShare, onEdit }) {
 const SHADOW = { shadowColor: '#0F1729', shadowOpacity: 0.07, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 3 };
 
 const styles = StyleSheet.create({
+  loadError: { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 14 },
+  loadErrorText: { color: '#B91C1C', fontSize: 12.5, fontWeight: '600' },
+  salesRow: { marginBottom: 24 },
+  salesIconBg: { backgroundColor: '#EEF1F6' },
+  flex1: { flex: 1 },
   root: { flex: 1, backgroundColor: BG },
 
   /* header */

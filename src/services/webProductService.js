@@ -1,7 +1,7 @@
 // src/services/webProductService.js
 //
 // The company product API the WEB app uses (/api/products). The existing
-// wholesalerProductService (/api/wholesaler/products) is left untouched; this
+// catalogProductService (create / edit / taxonomy) uses the same routes; this
 // service adds the web-only capabilities: full product list, recycle bin,
 // restore, transaction check, partner (granted) products.
 //

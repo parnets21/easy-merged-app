@@ -1,75 +1,88 @@
 // src/services/stoneService.js
 //
-// "My Sheets" persistence for the Stone Calculation tool.
-// Stored locally on the device (AsyncStorage) so it works fully offline.
+// Stone Calculator sheets (Purchase Sheet / Sales Sheet), stored on the server and shared with
+// the web application (same API: /stone-sheets). The server numbers the sheets, keeps the
+// sold-slab locks and rejects a change made on an out-of-date copy (409), so the phone and the
+// web can be used at the same time.
 //
-// A sheet:
-// {
-//   id, product, name, party, date,
-//   inputUnit, outputUnit,
-//   rows: [{ length, width }],
-//   total, createdAt, updatedAt,
-// }
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// A sheet is the same object the screens always used ({ id, sheetType, sheetNo, party, rows, ... })
+// plus `version`, which update() sends back automatically.
+import api from './api';
 
-const KEY = '@wholesaler_stone_sheets';
+const unwrap = (res) => res?.data ?? res;
+const versions = new Map();      // sheet id -> version we last saw
+let soldCache = {};              // purchase sheet id -> [sold slab indexes]
 
-const uid = () =>
-  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-async function readAll() {
-  try {
-    const raw = await AsyncStorage.getItem(KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeAll(list) {
-  await AsyncStorage.setItem(KEY, JSON.stringify(list));
-}
+// Fields the server owns: never sent back from a stored copy.
+const LOCAL_ONLY = ['id', '_id', 'createdAt', 'updatedAt', 'version', 'sheetNo', 'clientId'];
+const strip = (data = {}) => Object.fromEntries(Object.entries(data).filter(([k]) => !LOCAL_ONLY.includes(k)));
+const remember = (sheet) => { if (sheet && sheet.id) versions.set(sheet.id, sheet.version); return sheet; };
+const notFound = (e) => e && e.status === 404;
 
 export const stoneService = {
-  /** All sheets, newest first. */
-  async list() {
-    const list = await readAll();
-    return list.sort(
-      (a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0),
-    );
+  /** All sheets of the company, newest first. `type`: 'purchase' | 'sales' (optional). */
+  async list(type) {
+    const d = unwrap(await api.get('/stone-sheets', type ? { params: { type } } : undefined)) || {};
+    soldCache = d.sold || {};
+    (d.sheets || []).forEach(remember);
+    return d.sheets || [];
   },
 
-  /** One sheet by id. */
+  /** Sheets plus the sold slabs: { sheets, sold: { [purchaseSheetId]: Set<index> } } */
+  async listWithSold() {
+    const sheets = await this.list();
+    return { sheets, sold: Object.fromEntries(Object.entries(soldCache).map(([k, v]) => [k, new Set(v)])) };
+  },
+
+  /** Set of sold slab indexes of one purchase sheet (from the last list). */
+  soldSet(sheetId) { return new Set(soldCache[sheetId] || []); },
+
   async get(id) {
-    const list = await readAll();
-    return list.find(s => s.id === id) || null;
+    try { return remember(unwrap(await api.get(`/stone-sheets/${id}`))); } catch (e) { if (notFound(e)) return null; throw e; }
   },
 
-  /** Create a new sheet. */
+  /** Create a sheet. The server assigns the sheet number. Throws with the server's message on a conflict. */
   async create(data) {
-    const now = new Date().toISOString();
-    const sheet = { id: uid(), createdAt: now, updatedAt: now, ...data };
-    const list = await readAll();
-    list.push(sheet);
-    await writeAll(list);
-    return sheet;
+    return remember(unwrap(await api.post('/stone-sheets', strip(data))));
   },
 
-  /** Update an existing sheet. */
-  async update(id, data) {
-    const list = await readAll();
-    const i = list.findIndex(s => s.id === id);
-    if (i === -1) return null;
-    list[i] = { ...list[i], ...data, updatedAt: new Date().toISOString() };
-    await writeAll(list);
-    return list[i];
+  /**
+   * Update a sheet. Uses knownVersion (the version the screen loaded) or else the last one seen; if somebody changed the sheet
+   * meanwhile the server answers 409 and the error message says so (nothing is overwritten).
+   */
+  async update(id, data, knownVersion) {
+    let version = knownVersion !== undefined ? knownVersion : versions.get(id);
+    if (version === undefined) {
+      const current = await this.get(id);
+      if (!current) return null;
+      version = current.version;
+    }
+    try {
+      return remember(unwrap(await api.put(`/stone-sheets/${id}`, { ...strip(data), version })));
+    } catch (e) {
+      if (notFound(e)) return null;
+      throw e;
+    }
   },
 
-  /** Delete a sheet. */
   async remove(id) {
-    const list = await readAll();
-    await writeAll(list.filter(s => s.id !== id));
+    await api.delete(`/stone-sheets/${id}`);
+    versions.delete(id);
     return true;
   },
+
+  /** Import sheets that only exist on this phone (idempotent on the server). */
+  async importLocal(sheets) {
+    const out = { created: [], existing: [], failed: [], warnings: [] };
+    // purchase sheets first: sales sheets are re-linked to the purchase sheets that were imported before them
+    const ordered = [...sheets.filter(s => s.sheetType !== 'sales'), ...sheets.filter(s => s.sheetType === 'sales')];
+    for (let i = 0; i < ordered.length; i += 100) {
+      const part = unwrap(await api.post('/stone-sheets/import', { sheets: ordered.slice(i, i + 100) }));
+      Object.keys(out).forEach(k => out[k].push(...(part[k] || [])));
+    }
+    return out;
+  },
 };
+
+/** Test helper: forget cached versions / sold slabs. */
+export function resetStoneCache() { versions.clear(); soldCache = {}; }
